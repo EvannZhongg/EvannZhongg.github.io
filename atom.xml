@@ -10,7 +10,26 @@
   <rights>All rights reserved 2026, Evan Zhong</rights>
   <subtitle>Record in a limited time.</subtitle>
   <title>Evan Zhong's Blog</title>
-  <updated>2026-09-18T19:06:05.391Z</updated>
+  <updated>2026-12-18T08:02:43.058Z</updated>
+  <entry>
+    <author>
+      <name>Evan Zhong</name>
+    </author>
+    <category term="计算机视觉" scheme="https://evannzhongg.github.io/categories/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%A7%86%E8%A7%89/"/>
+    <category term="计算机视觉" scheme="https://evannzhongg.github.io/tags/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%A7%86%E8%A7%89/"/>
+    <category term="深度学习" scheme="https://evannzhongg.github.io/tags/%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0/"/>
+    <category term="语义分割" scheme="https://evannzhongg.github.io/tags/%E8%AF%AD%E4%B9%89%E5%88%86%E5%89%B2/"/>
+    <category term="MobileNetV3" scheme="https://evannzhongg.github.io/tags/MobileNetV3/"/>
+    <category term="光流" scheme="https://evannzhongg.github.io/tags/%E5%85%89%E6%B5%81/"/>
+    <category term="悠悠球" scheme="https://evannzhongg.github.io/tags/%E6%82%A0%E6%82%A0%E7%90%83/"/>
+    <category term="PyTorch" scheme="https://evannzhongg.github.io/tags/PyTorch/"/>
+    <id>https://evannzhongg.github.io/2026/12/18/YoYo-String-Tracking-From-Data-to-Training/</id>
+    <link href="https://evannzhongg.github.io/2026/12/18/YoYo-String-Tracking-From-Data-to-Training/"/>
+    <published>2026-12-18T08:00:00.000Z</published>
+    <summary>从人工标注和来源隔离出发，拆解悠悠球绳线追踪中的 MobileNetV3-FPN、Focal 与 Dice 损失、负样本训练和光流补线，并给出训练配置及评估边界。</summary>
+    <title>从比赛视频里找出一根绳：悠悠球绳线追踪的数据、原理与训练</title>
+    <updated>2026-12-18T08:02:43.058Z</updated>
+  </entry>
   <entry>
     <author>
       <name>Evan Zhong</name>

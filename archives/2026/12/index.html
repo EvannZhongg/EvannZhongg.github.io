@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+<meta http-equiv="X-UA-Compatible" content="ie=edge">
+
+    <meta name="author" content="Evan Zhong">
+
+
+    <meta name="subtitle" content="Record in a limited time.">
+
+
+
+<link rel="canonical" href="https://evannzhongg.github.io/archives/2026/12/">
+<meta name="description" content="Record in a limited time.">
+<meta name="keywords" content="LLM, RAG, Agent, Hexo, Python, Flask, 大模型, 深度学习, 知识图谱">
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
+
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Evan Zhong&#39;s Blog">
+<meta property="og:title" content="归档: 2026/12 | Evan Zhong&#39;s Blog">
+<meta property="og:description" content="Record in a limited time.">
+<meta property="og:url" content="https://evannzhongg.github.io/archives/2026/12/">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://evannzhongg.github.io/image/freakthrow.jpg">
+
+
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="归档: 2026/12 | Evan Zhong&#39;s Blog">
+<meta name="twitter:description" content="Record in a limited time.">
+<meta name="twitter:image" content="https://evannzhongg.github.io/image/freakthrow.jpg">
+
+
+<link rel="alternate" type="application/atom+xml" title="Evan Zhong&#39;s Blog" href="/atom.xml">
+
+
+
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Evan Zhong's Blog","url":"https://evannzhongg.github.io/","description":"Record in a limited time.","author":{"@type":"Person","name":"Evan Zhong"},"inLanguage":"zh-CN","image":"https://evannzhongg.github.io/image/freakthrow.jpg"}</script>
+
+<!-- Google Search Console 验证标签 -->
+<meta name="google-site-verification" content="0hjafUT-HANjK2izAW9bOEq2iQG3VWXZTPPKl5pVMyc" />
+
+<title>归档: 2026/12 | Evan Zhong&#39;s Blog</title>
+
+
+
+    <link rel="icon" href="/favicon.ico">
+
+
+
+
+    <!-- stylesheets list from _config.yml -->
+    
+    <link rel="stylesheet" href="/css/style.css">
+    
+    <link rel="stylesheet" href="/css/search.css">
+    
+
+<link rel="stylesheet" href="/css/custom/custom.css">
+<!-- ✅ highlight.js 亮暗主题样式切换 -->
+<link id="hljs-theme" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.7.0/styles/github.css">
+
+<!-- ✅ highlight.js 主库 -->
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.7.0/lib/highlight.min.js"></script>
+<script>hljs.highlightAll();</script>
+
+
+
+    <!-- scripts list from _config.yml -->
+    
+    <script src="/js/script.js"></script>
+    
+    <script src="/js/tocbot.min.js"></script>
+    
+
+
+
+
+    
+    
+        
+    
+
+
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+<body>
+    <script>
+        // this function is used to check current theme before page loaded.
+        (() => {
+            const currentTheme = window.localStorage && window.localStorage.getItem('theme') || '';
+            const isDark = currentTheme === 'dark';
+            const pagebody = document.getElementsByTagName('body')[0]
+            if (isDark) {
+                pagebody.classList.add('dark-theme');
+                // mobile
+                document.getElementById("mobile-toggle-theme").innerText = "· Dark"
+            } else {
+                pagebody.classList.remove('dark-theme');
+                // mobile
+                document.getElementById("mobile-toggle-theme").innerText = "· Light"
+            }
+        })();
+    </script>
+
+    <div class="wrapper">
+        <header>
+  <nav class="navbar">
+    <div class="container">
+      <div class="navbar-header header-logo"><a href="/">Evan Zhong&#39;s Blog</a></div>
+      <div class="menu navbar-right">
+        
+          <a class="menu-item" href="/archives">Posts</a>
+        
+          <a class="menu-item" href="/category">Categories</a>
+        
+          <a class="menu-item" href="/tag">Tags</a>
+        
+          <a class="menu-item" href="/about">About</a>
+        
+
+        <!-- 搜索图标与输入框 -->
+        <div class="search-container">
+          <a href="javascript:;" onclick="toggleSearchInput()">🔍</a>
+          <input type="text" id="nav-search-input" class="nav-search-input" placeholder="Search..." oninput="navSearch(this)">
+          <div id="nav-search-result" class="nav-search-result"></div>
+        </div>
+
+        <!-- 主题切换按钮 -->
+        <input id="switch_default" type="checkbox" class="switch_default">
+        <label for="switch_default" class="toggleBtn"></label>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 移动端 -->
+  <nav class="navbar-mobile" id="nav-mobile">
+    <div class="container">
+      <div class="navbar-header">
+        <div>
+          <a href="/">Evan Zhong&#39;s Blog</a><a id="mobile-toggle-theme">·&nbsp;Light</a>
+        </div>
+        <div class="menu-toggle" onclick="mobileBtn()">&#9776; Menu</div>
+      </div>
+      <div class="menu" id="mobile-menu">
+        
+          <a class="menu-item" href="/archives">Posts</a>
+        
+          <a class="menu-item" href="/category">Categories</a>
+        
+          <a class="menu-item" href="/tag">Tags</a>
+        
+          <a class="menu-item" href="/about">About</a>
+        
+        <a class="menu-item" href="javascript:;" onclick="toggleSearchInput()">🔍 Search</a>
+        <input type="text" id="nav-search-input-mobile" class="nav-search-input" placeholder="Search..." oninput="navSearch(this)">
+        <div id="nav-search-result" class="nav-search-result"></div>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<script>
+  var mobileBtn = function f() {
+    var toggleMenu = document.getElementsByClassName("menu-toggle")[0];
+    var mobileMenu = document.getElementById("mobile-menu");
+    if (toggleMenu.classList.contains("active")) {
+      toggleMenu.classList.remove("active");
+      mobileMenu.classList.remove("active");
+    } else {
+      toggleMenu.classList.add("active");
+      mobileMenu.classList.add("active");
+    }
+  }
+
+  let searchData = [];
+
+  function toggleSearchInput() {
+    const inputs = document.querySelectorAll('.nav-search-input');
+    const results = document.querySelectorAll('.nav-search-result');
+
+    inputs.forEach(input => {
+      input.classList.toggle('active');
+      if (input.classList.contains('active')) input.focus();
+    });
+
+    results.forEach(r => r.style.display = 'none');
+  }
+
+  function navSearch(inputElem) {
+    const keyword = inputElem.value.trim().toLowerCase();
+    const resultContainer = inputElem.nextElementSibling;
+    resultContainer.innerHTML = '';
+
+    if (!keyword) {
+      resultContainer.style.display = 'none';
+      return;
+    }
+
+    const results = searchData.filter(data =>
+      data.title.toLowerCase().includes(keyword) ||
+      data.content.toLowerCase().includes(keyword)
+    ).slice(0, 8);
+
+    if (results.length === 0) {
+      resultContainer.innerHTML = '<p>No results found.</p>';
+    } else {
+      resultContainer.innerHTML = results.map(item => {
+        const snippet = item.content.replace(/<[^>]+>/g, '').slice(0, 200);
+        return `
+          <div class="search-card">
+            <a class="search-card-title" href="${item.url}" target="_blank">${item.title}</a>
+            <div class="search-card-snippet">${snippet}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    resultContainer.style.display = 'block';
+  }
+
+  // 点击空白关闭搜索框并清空
+  document.addEventListener('click', function (e) {
+    const searchAreas = document.querySelectorAll('.search-container');
+    let clickedInsideSearch = false;
+
+    searchAreas.forEach(area => {
+      if (area.contains(e.target)) {
+        clickedInsideSearch = true;
+      }
+    });
+
+    if (!clickedInsideSearch) {
+      document.querySelectorAll('.nav-search-input').forEach(input => {
+        input.classList.remove('active');
+        input.value = ''; // 清空
+      });
+      document.querySelectorAll('.nav-search-result').forEach(result => {
+        result.style.display = 'none';
+      });
+    }
+  });
+
+  // 页面加载时预加载 search.xml
+  document.addEventListener('DOMContentLoaded', function () {
+    if (searchData.length === 0) {
+      fetch('/search.xml')
+        .then(res => res.text())
+        .then(xmlText => {
+          const parser = new DOMParser();
+          const xml = parser.parseFromString(xmlText, 'text/xml');
+          const entries = xml.getElementsByTagName('entry');
+          for (let entry of entries) {
+            searchData.push({
+              title: entry.getElementsByTagName('title')[0]?.textContent || '',
+              content: entry.getElementsByTagName('content')[0]?.textContent || '',
+              url: entry.getElementsByTagName('url')[0]?.textContent || ''
+            });
+          }
+        });
+    }
+  });
+</script>
+
+        <div class="main">
+            <div class="post-wrap archive">
+    
+    
+        
+
+        
+            <h3>2026</h3>
+        
+
+        <article class="archive-item">
+            <a class="archive-item-link" href="/2026/12/18/YoYo-String-Tracking-From-Data-to-Training/">从比赛视频里找出一根绳：悠悠球绳线追踪的数据、原理与训练</a>
+            <span class="archive-item-date">十二月 18, 2026</span>
+        </article>
+    
+    
+</div>
+        </div>
+        <footer id="footer" class="footer">
+    <div class="copyright">
+        <span>© Evan Zhong | Powered by <a href="https://hexo.io" target="_blank">Hexo</a> & <a href="https://github.com/Siricee/hexo-theme-Chic" target="_blank">Chic</a></span>
+    </div>
+</footer>
+
+<script src="/js/code-copy.js"></script>
+
+<link rel="stylesheet" href="/css/mermaid-enhance.css">
+<script src="/js/mermaid-enhance.js"></script>
+
+    </div>
+
+    <!-- 引入搜索弹窗 -->
+    <div class="search-popup">
+  <div class="search-overlay" onclick="closeSearchPopup()"></div>
+  <div class="search-box">
+    <input type="text" id="search-input" placeholder="Search..." autofocus>
+    <div id="search-result" class="search-result-list"></div>
+  </div>
+</div>
+
+<!-- 加载本地 search.xml 数据 -->
+<script>
+function closeSearchPopup() {
+  document.querySelector('.search-popup').classList.remove('active');
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+  const input = document.getElementById('search-input');
+  const resultContainer = document.getElementById('search-result');
+  let searchData = [];
+
+  // 加载 search.xml 并解析数据
+  fetch('/search.xml')
+    .then(res => res.text())
+    .then(xmlText => {
+      const parser = new DOMParser();
+      const xml = parser.parseFromString(xmlText, 'text/xml');
+      const entries = xml.getElementsByTagName('entry');
+      for (let entry of entries) {
+        searchData.push({
+          title: entry.getElementsByTagName('title')[0]?.textContent || '',
+          content: entry.getElementsByTagName('content')[0]?.textContent || '',
+          url: entry.getElementsByTagName('url')[0]?.textContent || ''
+        });
+      }
+    });
+
+  // 搜索逻辑绑定
+  input.addEventListener('input', function () {
+    const keyword = this.value.trim().toLowerCase();
+    resultContainer.innerHTML = '';
+    if (!keyword) return;
+
+    const results = searchData.filter(data =>
+      data.title.toLowerCase().includes(keyword) ||
+      data.content.toLowerCase().includes(keyword)
+    );
+
+    if (results.length === 0) {
+      resultContainer.innerHTML = '<p>No results found.</p>';
+      return;
+    }
+
+    const html = results.map(item => {
+      return `<p><a href="${item.url}">${item.title}</a></p>`;
+    }).join('');
+    resultContainer.innerHTML = html;
+  });
+});
+</script>
+
+<style>
+.search-popup {
+  display: none;
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.6);
+}
+.search-popup.active {
+  display: block;
+}
+.search-overlay {
+  position: absolute;
+  inset: 0;
+}
+.search-box {
+  position: absolute;
+  top: 20%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  padding: 2em;
+  border-radius: 8px;
+  width: 80%;
+  max-width: 600px;
+}
+#search-input {
+  width: 100%;
+  padding: 0.8em;
+  font-size: 1.1em;
+  margin-bottom: 1em;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+.search-result-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+.search-result-list p {
+  margin: 0.5em 0;
+}
+</style>
+
+
+</body>
+
+</html>

@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+<meta http-equiv="X-UA-Compatible" content="ie=edge">
+
+    <meta name="author" content="Evan Zhong">
+
+
+    <meta name="subtitle" content="Record in a limited time.">
+
+
+
+<link rel="canonical" href="https://evannzhongg.github.io/2026/12/18/YoYo-String-Tracking-From-Data-to-Training/">
+<meta name="description" content="从人工标注和来源隔离出发，拆解悠悠球绳线追踪中的 MobileNetV3-FPN、Focal 与 Dice 损失、负样本训练和光流补线，并给出训练配置及评估边界。">
+<meta name="keywords" content="计算机视觉,深度学习,语义分割,MobileNetV3,光流,悠悠球,PyTorch">
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
+
+
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Evan Zhong&#39;s Blog">
+<meta property="og:title" content="从比赛视频里找出一根绳：悠悠球绳线追踪的数据、原理与训练 | Evan Zhong&#39;s Blog">
+<meta property="og:description" content="从人工标注和来源隔离出发，拆解悠悠球绳线追踪中的 MobileNetV3-FPN、Focal 与 Dice 损失、负样本训练和光流补线，并给出训练配置及评估边界。">
+<meta property="og:url" content="https://evannzhongg.github.io/2026/12/18/YoYo-String-Tracking-From-Data-to-Training/">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://evannzhongg.github.io/image/freakthrow.jpg">
+
+<meta property="article:published_time" content="2026-12-18T08:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-18T08:02:43.058Z">
+<meta property="article:tag" content="计算机视觉">
+<meta property="article:tag" content="深度学习">
+<meta property="article:tag" content="语义分割">
+<meta property="article:tag" content="MobileNetV3">
+<meta property="article:tag" content="光流">
+<meta property="article:tag" content="悠悠球">
+<meta property="article:tag" content="PyTorch">
+
+
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="从比赛视频里找出一根绳：悠悠球绳线追踪的数据、原理与训练 | Evan Zhong&#39;s Blog">
+<meta name="twitter:description" content="从人工标注和来源隔离出发，拆解悠悠球绳线追踪中的 MobileNetV3-FPN、Focal 与 Dice 损失、负样本训练和光流补线，并给出训练配置及评估边界。">
+<meta name="twitter:image" content="https://evannzhongg.github.io/image/freakthrow.jpg">
+
+
+<link rel="alternate" type="application/atom+xml" title="Evan Zhong&#39;s Blog" href="/atom.xml">
+
+
+
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"从比赛视频里找出一根绳：悠悠球绳线追踪的数据、原理与训练","description":"从人工标注和来源隔离出发，拆解悠悠球绳线追踪中的 MobileNetV3-FPN、Focal 与 Dice 损失、负样本训练和光流补线，并给出训练配置及评估边界。","url":"https://evannzhongg.github.io/2026/12/18/YoYo-String-Tracking-From-Data-to-Training/","mainEntityOfPage":{"@type":"WebPage","@id":"https://evannzhongg.github.io/2026/12/18/YoYo-String-Tracking-From-Data-to-Training/"},"datePublished":"2026-12-18T08:00:00.000Z","dateModified":"2026-12-18T08:02:43.058Z","author":{"@type":"Person","name":"Evan Zhong","url":"https://evannzhongg.github.io/"},"publisher":{"@type":"Person","name":"Evan Zhong"},"keywords":"计算机视觉,深度学习,语义分割,MobileNetV3,光流,悠悠球,PyTorch","inLanguage":"zh-CN","image":"https://evannzhongg.github.io/image/freakthrow.jpg"}</script>
+
+<!-- Google Search Console 验证标签 -->
+<meta name="google-site-verification" content="0hjafUT-HANjK2izAW9bOEq2iQG3VWXZTPPKl5pVMyc" />
+
+<title>从比赛视频里找出一根绳：悠悠球绳线追踪的数据、原理与训练 | Evan Zhong&#39;s Blog</title>
+
+
+
+    <link rel="icon" href="/favicon.ico">
+
+
+
+
+    <!-- stylesheets list from _config.yml -->
+    
+    <link rel="stylesheet" href="/css/style.css">
+    
+    <link rel="stylesheet" href="/css/search.css">
+    
+
+<link rel="stylesheet" href="/css/custom/custom.css">
+<!-- ✅ highlight.js 亮暗主题样式切换 -->
+<link id="hljs-theme" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.7.0/styles/github.css">
+
+<!-- ✅ highlight.js 主库 -->
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.7.0/lib/highlight.min.js"></script>
+<script>hljs.highlightAll();</script>
+
+
+
+    <!-- scripts list from _config.yml -->
+    
+    <script src="/js/script.js"></script>
+    
+    <script src="/js/tocbot.min.js"></script>
+    
+
+
+
+
+    
+    
+        
+    
+
+
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+<body>
+    <script>
+        // this function is used to check current theme before page loaded.
+        (() => {
+            const currentTheme = window.localStorage && window.localStorage.getItem('theme') || '';
+            const isDark = currentTheme === 'dark';
+            const pagebody = document.getElementsByTagName('body')[0]
+            if (isDark) {
+                pagebody.classList.add('dark-theme');
+                // mobile
+                document.getElementById("mobile-toggle-theme").innerText = "· Dark"
+            } else {
+                pagebody.classList.remove('dark-theme');
+                // mobile
+                document.getElementById("mobile-toggle-theme").innerText = "· Light"
+            }
+        })();
+    </script>
+
+    <div class="wrapper">
+        <header>
+  <nav class="navbar">
+    <div class="container">
+      <div class="navbar-header header-logo"><a href="/">Evan Zhong&#39;s Blog</a></div>
+      <div class="menu navbar-right">
+        
+          <a class="menu-item" href="/archives">Posts</a>
+        
+          <a class="menu-item" href="/category">Categories</a>
+        
+          <a class="menu-item" href="/tag">Tags</a>
+        
+          <a class="menu-item" href="/about">About</a>
+        
+
+        <!-- 搜索图标与输入框 -->
+        <div class="search-container">
+          <a href="javascript:;" onclick="toggleSearchInput()">🔍</a>
+          <input type="text" id="nav-search-input" class="nav-search-input" placeholder="Search..." oninput="navSearch(this)">
+          <div id="nav-search-result" class="nav-search-result"></div>
+        </div>
+
+        <!-- 主题切换按钮 -->
+        <input id="switch_default" type="checkbox" class="switch_default">
+        <label for="switch_default" class="toggleBtn"></label>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 移动端 -->
+  <nav class="navbar-mobile" id="nav-mobile">
+    <div class="container">
+      <div class="navbar-header">
+        <div>
+          <a href="/">Evan Zhong&#39;s Blog</a><a id="mobile-toggle-theme">·&nbsp;Light</a>
+        </div>
+        <div class="menu-toggle" onclick="mobileBtn()">&#9776; Menu</div>
+      </div>
+      <div class="menu" id="mobile-menu">
+        
+          <a class="menu-item" href="/archives">Posts</a>
+        
+          <a class="menu-item" href="/category">Categories</a>
+        
+          <a class="menu-item" href="/tag">Tags</a>
+        
+          <a class="menu-item" href="/about">About</a>
+        
+        <a class="menu-item" href="javascript:;" onclick="toggleSearchInput()">🔍 Search</a>
+        <input type="text" id="nav-search-input-mobile" class="nav-search-input" placeholder="Search..." oninput="navSearch(this)">
+        <div id="nav-search-result" class="nav-search-result"></div>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<script>
+  var mobileBtn = function f() {
+    var toggleMenu = document.getElementsByClassName("menu-toggle")[0];
+    var mobileMenu = document.getElementById("mobile-menu");
+    if (toggleMenu.classList.contains("active")) {
+      toggleMenu.classList.remove("active");
+      mobileMenu.classList.remove("active");
+    } else {
+      toggleMenu.classList.add("active");
+      mobileMenu.classList.add("active");
+    }
+  }
+
+  let searchData = [];
+
+  function toggleSearchInput() {
+    const inputs = document.querySelectorAll('.nav-search-input');
+    const results = document.querySelectorAll('.nav-search-result');
+
+    inputs.forEach(input => {
+      input.classList.toggle('active');
+      if (input.classList.contains('active')) input.focus();
+    });
+
+    results.forEach(r => r.style.display = 'none');
+  }
+
+  function navSearch(inputElem) {
+    const keyword = inputElem.value.trim().toLowerCase();
+    const resultContainer = inputElem.nextElementSibling;
+    resultContainer.innerHTML = '';
+
+    if (!keyword) {
+      resultContainer.style.display = 'none';
+      return;
+    }
+
+    const results = searchData.filter(data =>
+      data.title.toLowerCase().includes(keyword) ||
+      data.content.toLowerCase().includes(keyword)
+    ).slice(0, 8);
+
+    if (results.length === 0) {
+      resultContainer.innerHTML = '<p>No results found.</p>';
+    } else {
+      resultContainer.innerHTML = results.map(item => {
+        const snippet = item.content.replace(/<[^>]+>/g, '').slice(0, 200);
+        return `
+          <div class="search-card">
+            <a class="search-card-title" href="${item.url}" target="_blank">${item.title}</a>
+            <div class="search-card-snippet">${snippet}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    resultContainer.style.display = 'block';
+  }
+
+  // 点击空白关闭搜索框并清空
+  document.addEventListener('click', function (e) {
+    const searchAreas = document.querySelectorAll('.search-container');
+    let clickedInsideSearch = false;
+
+    searchAreas.forEach(area => {
+      if (area.contains(e.target)) {
+        clickedInsideSearch = true;
+      }
+    });
+
+    if (!clickedInsideSearch) {
+      document.querySelectorAll('.nav-search-input').forEach(input => {
+        input.classList.remove('active');
+        input.value = ''; // 清空
+      });
+      document.querySelectorAll('.nav-search-result').forEach(result => {
+        result.style.display = 'none';
+      });
+    }
+  });
+
+  // 页面加载时预加载 search.xml
+  document.addEventListener('DOMContentLoaded', function () {
+    if (searchData.length === 0) {
+      fetch('/search.xml')
+        .then(res => res.text())
+        .then(xmlText => {
+          const parser = new DOMParser();
+          const xml = parser.parseFromString(xmlText, 'text/xml');
+          const entries = xml.getElementsByTagName('entry');
+          for (let entry of entries) {
+            searchData.push({
+              title: entry.getElementsByTagName('title')[0]?.textContent || '',
+              content: entry.getElementsByTagName('content')[0]?.textContent || '',
+              url: entry.getElementsByTagName('url')[0]?.textContent || ''
+            });
+          }
+        });
+    }
+  });
+</script>
+
+        <div class="main">
+            <div class="container">
+    
+    
+        <div class="post-toc">
+    <div class="tocbot-list">
+    </div>
+    <div class="tocbot-list-menu">
+        <a class="tocbot-toc-expand" onclick="expand_toc()">Expand all</a>
+        <a onclick="go_top()">Back to top</a>
+        <a onclick="go_bottom()">Go to bottom</a>
+    </div>
+</div>
+
+<script>
+    var tocbot_timer;
+    var DEPTH_MAX = 6; // 为 6 时展开所有
+    var tocbot_default_config = {
+        tocSelector: '.tocbot-list',
+        contentSelector: '.post-content',
+        headingSelector: 'h1, h2, h3, h4, h5',
+        orderedList: false,
+        scrollSmooth: true,
+        onClick: extend_click,
+    };
+
+    function extend_click() {
+        clearTimeout(tocbot_timer);
+        tocbot_timer = setTimeout(function() {
+            tocbot.refresh(obj_merge(tocbot_default_config, {
+                hasInnerContainers: true
+            }));
+        }, 420); // 这个值是由 tocbot 源码里定义的 scrollSmoothDuration 得来的
+    }
+
+    document.ready(function() {
+        tocbot.init(obj_merge(tocbot_default_config, {
+            collapseDepth: 1
+        }));
+    });
+
+    function expand_toc() {
+        var b = document.querySelector('.tocbot-toc-expand');
+        var expanded = b.getAttribute('data-expanded');
+        expanded ? b.removeAttribute('data-expanded') : b.setAttribute('data-expanded', true);
+        tocbot.refresh(obj_merge(tocbot_default_config, {
+            collapseDepth: expanded ? 1 : DEPTH_MAX
+        }));
+        b.innerText = expanded ? 'Expand all' : 'Collapse all';
+    }
+
+    function go_top() {
+        window.scrollTo(0, 0);
+    }
+
+    function go_bottom() {
+        window.scrollTo(0, document.body.scrollHeight);
+    }
+
+    function obj_merge(target, source) {
+        for (var item in source) {
+            if (source.hasOwnProperty(item)) {
+                target[item] = source[item];
+            }
+        }
+        return target;
+    }
+</script>
+    
+
+    
+    <article class="post-wrap">
+        <header class="post-header">
+            <h1 class="post-title">从比赛视频里找出一根绳：悠悠球绳线追踪的数据、原理与训练</h1>
+            
+                <div class="post-meta">
+                    
+                        Author: <a itemprop="author" rel="author" href="/">Evan Zhong</a>
+                    
+
+                    
+                        <span class="post-time">
+                        Date: <a href="#">十二月 18, 2026&nbsp;&nbsp;16:00:00</a>
+                        </span>
+                    
+                    
+                        <span class="post-category">
+                    Category:
+                            
+                                <a href="/categories/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%A7%86%E8%A7%89/">计算机视觉</a>
+                            
+                        </span>
+                    
+                </div>
+            
+        </header>
+
+        <div class="post-content">
+            <p>看悠悠球比赛时，我们很容易顺着选手的手和球找到绳线。但把视频交给计算机，这件事会变得很困难：绳子可能只有几个像素宽，运动时会模糊，还会与手指、衣服、舞台灯带交叠。一根绳也可能在画面里折成好几段，形成交叉和回环。</p>
+<p>这篇文章介绍我在 <a target="_blank" rel="noopener" href="https://github.com/EvannZhongg/YoYo-Model">YoYo-Model</a> 中使用的绳线识别与追踪方案。目标是说明一条完整链路：怎样把比赛视频整理成训练数据，模型怎样判断哪些像素属于绳线，怎样训练，再怎样把单帧结果组织成连续视频里的轨迹。</p>
+<p>阅读时可以先记住这句话：<strong>神经网络负责寻找当前画面中的绳线，几何处理负责把像素整理成线段，光流负责在相邻帧之间短期补线。</strong></p>
+<span id="more"></span>
+
+<blockquote>
+<p>本文依据本地仓库 <code>7d8279b</code> 版本的代码、当前默认配置及已固化训练报告整理。主角是 <code>semantic_resolution_960x544_s20261114</code> 生产权重；后文的“上一权重”指它直接继承的 12 轮训练权重。数值均来自仓库实验记录，真实推理配图使用当前权重重新生成。</p>
+</blockquote>
+<h2 id="1-先说清楚：模型要输出什么？"><a href="#1-先说清楚：模型要输出什么？" class="headerlink" title="1. 先说清楚：模型要输出什么？"></a>1. 先说清楚：模型要输出什么？</h2><h3 id="1-1-检测球与识别绳，需要不同的表示"><a href="#1-1-检测球与识别绳，需要不同的表示" class="headerlink" title="1.1 检测球与识别绳，需要不同的表示"></a>1.1 检测球与识别绳，需要不同的表示</h3><p>对于悠悠球，画一个包住球体的矩形框通常很有用。这个框叫 <strong>bounding box，简称 bbox</strong>，可以用左上角和右下角两个坐标表示。</p>
+<p>对于绳线，矩形框能表达的信息就很有限。绳子绕成一个三角形时，外接框里大部分区域都没有绳；形状发生变化，外接框甚至可能几乎不变。</p>
+<p>因此，绳线模型采用 <strong>语义分割（semantic segmentation）</strong>：给图像中的每个像素判断类别。本项目只有两个类别：绳线和背景。</p>
+<p>它的输出首先是一张与图像对应的二维分数图。例如，一个像素的输出为 <code>0.98</code>，表示网络强烈倾向于把它判为绳线；<code>0.02</code> 表示更倾向于背景。这些值通常称为前景概率，但未经专门校准时，不应把 <code>0.98</code> 直接解释成现实中有 98% 的正确率。</p>
+<p>给分数设置一个门槛，就得到 <strong>二值掩码（binary mask）</strong>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">分数达到阈值 → 1，视为绳线</span><br><span class="line">分数低于阈值 → 0，视为背景</span><br></pre></td></tr></table></figure>
+
+<p>mask 可以想成盖在原图上的透明模板：模板为 1 的地方，就是模型圈出来的绳线区域。</p>
+<h3 id="1-2-从“识别到绳线”走到“追踪绳线”"><a href="#1-2-从“识别到绳线”走到“追踪绳线”" class="headerlink" title="1.2 从“识别到绳线”走到“追踪绳线”"></a>1.2 从“识别到绳线”走到“追踪绳线”</h3><p>单张图像的分割只回答“这一帧的绳线在哪里”。视频里还需要处理相邻帧之间的变化：某一帧突然漏掉一段绳，下一帧是否能接上？一次短暂遮挡会让输出连续消失多久？</p>
+<p>项目把每帧的 mask 进一步整理成 <strong>折线（polyline）</strong>。折线就是一串按顺序连接的二维点，可以表示弯曲的绳段。一帧可以保留多条折线，覆盖不同的可见绳段。</p>
+<p>完整流程如下：</p>
+<p><img src="/images/yoyo-string-tracking/01-pipeline.png" alt="绳线追踪流程：语义网络、几何处理、颜色补线与条件光流"></p>
+<p><em>图 1：当前生产流程。神经网络接受整帧图像；球框用于后续空间判断，光流在当前观测缺失或线段数减少时尝试补线。</em></p>
+<p>这里的轨迹表示的是图像里可见的绳线几何。绳线交叉时，当前输出不保证能判断物理绳子的上下穿越关系，也没有给绳上的每一个材料点分配长期身份。因此，像“这次花式属于什么动作”这样的判断，还需要在此基础上继续建模。</p>
+<h2 id="2-数据：怎样告诉模型“这才是绳线”？"><a href="#2-数据：怎样告诉模型“这才是绳线”？" class="headerlink" title="2. 数据：怎样告诉模型“这才是绳线”？"></a>2. 数据：怎样告诉模型“这才是绳线”？</h2><h3 id="2-1-一条训练样本由图像和答案组成"><a href="#2-1-一条训练样本由图像和答案组成" class="headerlink" title="2.1 一条训练样本由图像和答案组成"></a>2.1 一条训练样本由图像和答案组成</h3><p><strong>监督学习</strong>可以理解为带答案的练习：模型看图并作答，再根据人工提供的答案修正自己。</p>
+<p>绳线分割的一条样本包含两部分：</p>
+<ul>
+<li><strong>输入图像</strong>：从真实悠悠球视频中取得的一帧。</li>
+<li><strong>监督标注</strong>：这一帧里哪些区域是可见绳线，或者这一帧确认看不到绳线。</li>
+</ul>
+<p>项目使用工作台进行标注编辑与核验，部分既有数据还保留了 Agent 标注和审核记录。标注除了绳线几何，还记录可见性、来源视频、帧位置及质量状态。进入训练的数据需要通过质量审核；画面里“可能有绳但判断不清”，与“确认没有可见绳线”有不同含义。已审核的监督标签不应一概称为纯手工标注。</p>
+<p>尤其要注意，<strong>没有标注，不能自动等于没有绳线</strong>。前者可能只是尚未完成工作，后者才是可用的负样本。</p>
+<h3 id="2-2-为什么既有-mask，也有中心线标注？"><a href="#2-2-为什么既有-mask，也有中心线标注？" class="headerlink" title="2.2 为什么既有 mask，也有中心线标注？"></a>2.2 为什么既有 mask，也有中心线标注？</h3><p>直接给细绳描出完整区域很费时间。项目的数据构建代码能读取两种几何表示：</p>
+<ul>
+<li><strong>区域多边形</strong>：用一圈边界包住绳线，直接表示绳线区域。</li>
+<li><strong>中心折线</strong>：沿着绳线的中间走向描点，再把线扩成有一定宽度的区域。</li>
+</ul>
+<p>当前工作台的交互编辑与保存使用中心折线，并没有区域多边形绘制工具；保存时还会把 <code>string_mask_polygons_pixel</code> 置空。因此，“数据构建能读取多边形”与“工作台支持直接绘制多边形”需要区分。</p>
+<p>第二种方式中的“扩宽”，可以想成用有粗细的画笔沿着描好的中心线画一遍。得到的区域就能作为 mask。这也是下方 Dexter 测试帧中监督 mask 的来源，并非手工逐像素涂出的区域。</p>
+<p>数据构建时优先使用已有区域多边形；只有缺少区域多边形时，才从中心折线生成区域。扩宽尺寸会结合图像对角线长度调整，代码中的规则为：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">adaptive_width = <span class="built_in">max</span>(line_width_px, <span class="built_in">round</span>(image_diagonal * <span class="number">0.0015</span>))</span><br></pre></td></tr></table></figure>
+
+<p>这意味着训练 mask 的宽度包含标注约定。它不一定等于真实绳子在传感器上的精确宽度，后面解释评估指标时会用到这个区别。</p>
+<p>最终区域以归一化多边形坐标存入绳线数据视图，读取时再填充为 0&#x2F;1 mask。<strong>归一化坐标</strong>就是把横坐标除以图像宽度、纵坐标除以图像高度，让坐标落在大致 <code>0～1</code> 的范围内。</p>
+<p>虽然这里复用了 YOLO 分割标签格式，实际训练的绳线网络仍是后面介绍的 MobileNetV3-FPN；文件格式与网络结构是两件独立的事。</p>
+<h3 id="2-3-正样本之外，为什么还需要“看不到绳”的图？"><a href="#2-3-正样本之外，为什么还需要“看不到绳”的图？" class="headerlink" title="2.3 正样本之外，为什么还需要“看不到绳”的图？"></a>2.3 正样本之外，为什么还需要“看不到绳”的图？</h3><p>有可见绳线的图像是 <strong>正样本</strong>；人工确认没有可见绳线、mask 全为 0 的图像是 <strong>负样本</strong>。</p>
+<p>负样本能教模型识别容易混淆的背景：舞台灯带、衣服纹理、文字边缘，以及其他细长物体。如果训练时几乎每张图都有绳，模型很容易形成“总要找出一点绳线”的倾向。</p>
+<p>当前生产权重训练时使用的冻结数据版本如下：</p>
+<table>
+<thead>
+<tr>
+<th>划分</th>
+<th align="right">图像总数</th>
+<th align="right">有绳正样本</th>
+<th align="right">无可见绳线负样本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>train</td>
+<td align="right">829</td>
+<td align="right">774</td>
+<td align="right">55</td>
+</tr>
+<tr>
+<td>val</td>
+<td align="right">178</td>
+<td align="right">164</td>
+<td align="right">14</td>
+</tr>
+<tr>
+<td>test</td>
+<td align="right">179</td>
+<td align="right">167</td>
+<td align="right">12</td>
+</tr>
+<tr>
+<td>合计</td>
+<td align="right">1186</td>
+<td align="right">1105</td>
+<td align="right">81</td>
+</tr>
+</tbody></table>
+<p>这里还引入三个经常出现在训练文章里的概念：</p>
+<ul>
+<li><strong>训练集 train</strong>：用于计算损失、更新网络参数，相当于平时的练习题。</li>
+<li><strong>验证集 val</strong>：用于选择权重和阈值，相当于调整学习方法的模拟考试。</li>
+<li><strong>测试集 test</strong>：在方案确定后评价最终效果，相当于留到最后的考试。</li>
+</ul>
+<p>后文所有静态数据数量，均对应 manifest 哈希以 <code>2689b44e</code> 开头的这个版本。仓库当前可继续扩充数据，复现实验时需要匹配原来的 manifest，不能只看数据集目录名。</p>
+<h3 id="2-4-为什么不能把所有帧随机打散？"><a href="#2-4-为什么不能把所有帧随机打散？" class="headerlink" title="2.4 为什么不能把所有帧随机打散？"></a>2.4 为什么不能把所有帧随机打散？</h3><p>假设一个 60 FPS 视频的第 100 帧进入训练集，第 101 帧进入测试集。两帧的选手、衣服、背景和绳形都可能非常接近。模型在测试时像是在做刚见过的题，得到的分数容易高估对新视频的能力。</p>
+<p>这叫 <strong>数据泄漏</strong>：评价阶段混入了与训练信息过于接近、或已经被训练使用的信息。</p>
+<p>本项目先按 <strong>来源视频组（source group）</strong> 划分，再把组内的样本全部放入对应集合。同一来源组不会同时出现在 train、val、test 中。</p>
+<p><img src="/images/yoyo-string-tracking/02-source-split.png" alt="来源视频隔离示意：同一视频的帧全部进入同一个划分"></p>
+<p><em>图 2：按来源划分的原则示意。这里隔离的是来源视频组，并不保证不同集合里完全没有同一位选手。</em></p>
+<p>此外，构建过程会计算图像的 <strong>SHA-256</strong>。它可以理解为内容指纹：两份内容完全相同的图像文件会得到相同的哈希，用于全局去重。去重可以挡住重复文件；来源分组则进一步挡住同一视频中高度相似的不同帧。</p>
+<p>这些信息记录在 <strong>manifest（数据清单）</strong> 中，包括样本规模、来源划分和标签语义。训练与评估会检查它，避免同名目录里的数据被修改后，还误以为自己在使用原来的评估协议。</p>
+<p>如果从已有绳线权重继续训练，还必须检查这个权重的训练来源。只隔离本轮数据不够：父模型若已学过 test 来源，继续训练也无法让它重新变得独立。当前生产权重的初始化记录中，父模型训练来源与 val&#x2F;test 的重叠均为空。</p>
+<h2 id="3-图像进入网络前，会发生什么？"><a href="#3-图像进入网络前，会发生什么？" class="headerlink" title="3. 图像进入网络前，会发生什么？"></a>3. 图像进入网络前，会发生什么？</h2><h3 id="3-1-等比例缩放，再补边"><a href="#3-1-等比例缩放，再补边" class="headerlink" title="3.1 等比例缩放，再补边"></a>3.1 等比例缩放，再补边</h3><p>训练图像来自不同分辨率的视频，但一个批次需要统一的输入尺寸。当前训练画布为 <strong>960 × 544，全文尺寸均按宽 × 高书写</strong>。</p>
+<p>项目使用 <strong>letterbox</strong>：先等比例缩放图像，使它能放进目标画布，再用黑边补足剩余空间。这就像把一张照片完整放进固定大小的相框，比例保持一致。</p>
+<p>mask 使用同样的缩放和补边位置。图像缩放可以混合邻近像素颜色；mask 使用最近邻插值，只取邻近标签值，避免把 0&#x2F;1 答案插成无意义的灰色标签。</p>
+<p>当前生产推理使用 <strong>1088 × 608</strong> 画布。配置中的 <code>1.125</code> 会分别放大训练宽高，再对齐到 16 的整数倍，所以最终尺寸不是简单写成 <code>1080 × 612</code>。</p>
+<p>保留更大的输入，有助于让细绳在输入中占据更多像素，但也会增加计算量。上采样本身无法找回源视频里已经丢失的细节。</p>
+<h3 id="3-2-颜色通道和数值归一化"><a href="#3-2-颜色通道和数值归一化" class="headerlink" title="3.2 颜色通道和数值归一化"></a>3.2 颜色通道和数值归一化</h3><p>OpenCV 默认读取 BGR 顺序，而模型使用 RGB。读取后先调整通道顺序，把像素从 <code>0～255</code> 转到 <code>0～1</code>，再按 ImageNet 的均值与标准差做归一化。</p>
+<p><strong>归一化</strong>可以理解为换一个更适合模型处理的数值尺度。因为骨干网络继承自 ImageNet 预训练，沿用对应的输入规则能保持前后习惯一致。</p>
+<p>一批输入与输出的形状为：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">输入图像：[B, 3, H, W]</span><br><span class="line">监督 mask：[B, 1, H, W]</span><br><span class="line">网络输出：[B, 1, H, W]</span><br><span class="line"></span><br><span class="line">B：一次训练送入的图像数量，也就是 batch size</span><br><span class="line">3：RGB 三个颜色通道</span><br><span class="line">1：只预测“绳线”这一个前景类别</span><br></pre></td></tr></table></figure>
+
+<h2 id="4-网络原理：MobileNetV3-为什么还要接-FPN？"><a href="#4-网络原理：MobileNetV3-为什么还要接-FPN？" class="headerlink" title="4. 网络原理：MobileNetV3 为什么还要接 FPN？"></a>4. 网络原理：MobileNetV3 为什么还要接 FPN？</h2><h3 id="4-1-先理解“特征图”"><a href="#4-1-先理解“特征图”" class="headerlink" title="4.1 先理解“特征图”"></a>4.1 先理解“特征图”</h3><p>卷积网络会用一组可学习的局部滤波器在图像上滑动，从邻域中提取模式。某些模式与边缘、方向或纹理有关；经过多层组合，还能表示更复杂的视觉信息。</p>
+<p>这些中间结果叫 <strong>特征图（feature map）</strong>。可以把一组特征图想成很多张相互配合的“提示图”：每张强调一类线索。特征图的数量就是通道数，和原始 RGB 的三个颜色通道并不是同一种含义。</p>
+<p>随着网络加深，特征图通常会变小，这叫 <strong>下采样</strong>。较深的一个位置能结合原图更大范围的信息，但精确位置细节也更容易被压缩。识别细绳恰好需要同时解决两个问题：判断一条亮线是不是绳，以及找到它精确经过的像素。</p>
+<h3 id="4-2-MobileNetV3-Large：负责提取多尺度信息"><a href="#4-2-MobileNetV3-Large：负责提取多尺度信息" class="headerlink" title="4.2 MobileNetV3-Large：负责提取多尺度信息"></a>4.2 MobileNetV3-Large：负责提取多尺度信息</h3><p>项目选择 MobileNetV3-Large 的特征提取部分作为 <strong>骨干网络（backbone）</strong>，也称编码器。它先把图像转换成多层次视觉特征，后续的分割头再利用这些特征完成任务。</p>
+<p>MobileNetV3 是面向高效视觉计算设计的一类网络，原论文结合硬件感知的结构搜索与网络设计改进，考虑了精度和延迟。<a target="_blank" rel="noopener" href="https://arxiv.org/abs/1905.02244">原论文：Searching for MobileNetV3</a></p>
+<p>其中一个有助于理解轻量计算的做法是 <strong>深度可分离卷积</strong>：把“在空间邻域找模式”和“混合不同通道的信息”拆开处理。直观上，先分别检查每一张提示图，再把提示汇总，通常能减少相较于普通卷积的计算量。本项目的 FPN 细化模块也使用了这种拆分思路。</p>
+<p>编码器由 <strong>ImageNet 预训练权重</strong>初始化。预训练表示它先在大规模通用图像任务中学到可复用的视觉特征，再转到绳线任务继续学习；并不意味着它在预训练阶段就已经掌握悠悠球绳形。</p>
+<h3 id="4-3-FPN：把深层判断送回高分辨率特征"><a href="#4-3-FPN：把深层判断送回高分辨率特征" class="headerlink" title="4.3 FPN：把深层判断送回高分辨率特征"></a>4.3 FPN：把深层判断送回高分辨率特征</h3><p>**FPN（Feature Pyramid Network，特征金字塔网络）**利用不同尺度的特征，把深层语义信息逐级传回分辨率更高的层。原始 FPN 的关键连接方式是自顶向下路径与横向连接。<a target="_blank" rel="noopener" href="https://arxiv.org/abs/1612.03144">原论文：Feature Pyramid Networks for Object Detection</a></p>
+<p>可以把它理解成两类观察的协作：近看更容易判断一条线具体在哪里，远看更容易结合人物和场景判断它是否合理。FPN 把这些信息对齐、融合，让细节位置也能用上较深层的判断。</p>
+<p>项目中的实际结构如下：</p>
+<p><img src="/images/yoyo-string-tracking/03-fpn.png" alt="MobileNetV3-FPN 的五级特征和逐级融合结构"></p>
+<p><em>图 3：训练尺寸下的实际特征尺寸。图中的空间尺寸按宽 × 高表示；PyTorch 张量内部顺序为高、宽。</em></p>
+<p>代码从 MobileNetV3 的 <code>features</code> 索引 <code>1、3、6、12、16</code> 提取特征，对应通道数为 <code>16、24、40、112、960</code>。每层先通过 <code>1 × 1</code> 卷积统一到 <strong>32 通道</strong>，再从最深层向上融合。</p>
+<p><strong>1 × 1 卷积</strong>只在同一位置混合通道，不向周围扩展空间邻域。这里它相当于把不同层的提示转换成同样数量的通道，方便相加。</p>
+<p><strong>上采样</strong>则是把较小的特征图放大到目标尺寸。每次先把深层特征插值到上一层的大小，与横向特征相加，再经过轻量卷积模块细化。最后在最高分辨率特征上输出一个通道，再插值回输入画布大小。</p>
+<p>输出的原始值叫 <strong>logit</strong>，可以是任意实数；经过 <strong>sigmoid</strong> 函数后映射到 <code>0～1</code>，才得到前面提到的前景分数图。</p>
+<p>用简化代码表达就是：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">features = encoder(image)</span><br><span class="line">pyramid = lateral(features[-<span class="number">1</span>])</span><br><span class="line"><span class="keyword">for</span> feature <span class="keyword">in</span> <span class="built_in">reversed</span>(features[:-<span class="number">1</span>]):</span><br><span class="line">    pyramid = refine(upsample(pyramid) + lateral(feature))</span><br><span class="line">logits = upsample_to_input(classifier(pyramid))</span><br><span class="line">probability = sigmoid(logits)</span><br></pre></td></tr></table></figure>
+
+<p>这是用于解释数据流的伪代码；实际实现为每一级特征分别设置了横向投影和细化模块。</p>
+<h3 id="4-4-小-batch-下，归一化层怎么处理？"><a href="#4-4-小-batch-下，归一化层怎么处理？" class="headerlink" title="4.4 小 batch 下，归一化层怎么处理？"></a>4.4 小 batch 下，归一化层怎么处理？</h3><p>当前 batch size 只有 2。常见的 <strong>BatchNorm</strong> 会使用批次统计量，小批次下统计容易波动。代码在训练时保持编码器的 BatchNorm 为评估模式，使其使用已有运行统计量；这不等于冻结所有编码器参数。</p>
+<p>新解码器使用 <strong>GroupNorm</strong>：在每张样本内部把通道分组并计算统计量，减少对批次大小的依赖。这里的归一化针对网络中间特征，与前面针对 RGB 输入的归一化处于不同位置。</p>
+<h2 id="5-损失函数：模型为什么愿意认真找细绳？"><a href="#5-损失函数：模型为什么愿意认真找细绳？" class="headerlink" title="5. 损失函数：模型为什么愿意认真找细绳？"></a>5. 损失函数：模型为什么愿意认真找细绳？</h2><p>训练时，需要把“预测与答案差多少”变成一个可以优化的数，这个数叫 <strong>损失（loss）</strong>。通过反向传播计算各参数对损失的影响，再由优化器调整参数。</p>
+<p>细绳任务存在严重的 <strong>类别不平衡</strong>：大多数像素都是背景。举一个假设例子，如果绳线只占 0.2% 的像素，一个永远输出背景的模型也能获得 99.8% 的像素准确率，但它一根绳都找不到。</p>
+<p>因此，项目使用三个相互配合的损失项：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">总损失 = Focal Loss + Dice Loss + 0.2 × Hard-negative Loss</span><br></pre></td></tr></table></figure>
+
+<h3 id="5-1-Focal-Loss：降低容易像素的影响"><a href="#5-1-Focal-Loss：降低容易像素的影响" class="headerlink" title="5.1 Focal Loss：降低容易像素的影响"></a>5.1 Focal Loss：降低容易像素的影响</h3><p>普通二分类交叉熵会惩罚预测与标签的差异。<strong>Focal Loss</strong> 在此基础上降低已正确、且很有把握的样本的权重，把更多训练注意力留给困难位置。它最初就是为密集预测中的前景&#x2F;背景不平衡提出的。<a target="_blank" rel="noopener" href="https://arxiv.org/abs/1708.02002">原论文：Focal Loss for Dense Object Detection</a></p>
+<p>本项目对每个像素的形式可以写成：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">Focal = αt × (1 - pt)² × BCE</span><br><span class="line"></span><br><span class="line">pt：模型给真实类别的分数</span><br><span class="line">αt：绳线像素为 0.85，背景像素为 0.15</span><br><span class="line">BCE：该像素的二分类交叉熵</span><br></pre></td></tr></table></figure>
+
+<p>当真实类别已经获得 <code>0.99</code> 分时，调制因子是 <code>0.0001</code>；只有 <code>0.5</code> 分时，这个因子为 <code>0.25</code>。越容易的像素，额外权重越低。</p>
+<p>这里 Focal Loss 作用于所有像素，既包括有绳图像，也包括无绳图像。</p>
+<h3 id="5-2-Dice-Loss：关注预测区域与标注的重合"><a href="#5-2-Dice-Loss：关注预测区域与标注的重合" class="headerlink" title="5.2 Dice Loss：关注预测区域与标注的重合"></a>5.2 Dice Loss：关注预测区域与标注的重合</h3><p><strong>Dice 系数</strong>衡量两个区域有多重合。训练中使用连续分数版本：把每个像素的前景分数视为“软面积”，无需先做二值化。</p>
+<p>项目中单张样本的形式为：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">Soft Dice = (2 × Σ(p × y) + 1) / (Σp + Σy + 1)</span><br><span class="line">Dice Loss = 1 - Soft Dice</span><br><span class="line"></span><br><span class="line">p：预测前景分数</span><br><span class="line">y：0/1 标注</span><br><span class="line">Σ：对图像中的所有像素求和</span><br></pre></td></tr></table></figure>
+
+<p>分子强调预测与标注的重合，分母考虑总的预测区域与标注区域。加 1 用于数值平滑。</p>
+<p>直观上，Focal 帮模型处理每个像素的难易与类别不平衡；Dice 进一步关注整张图的前景覆盖。两者的数值尺度也不同，不能只凭某一项数值更大，就断言它在训练中一定更重要。</p>
+<h3 id="5-3-Hard-negative-Loss：专门处理无绳图里的误报"><a href="#5-3-Hard-negative-Loss：专门处理无绳图里的误报" class="headerlink" title="5.3 Hard-negative Loss：专门处理无绳图里的误报"></a>5.3 Hard-negative Loss：专门处理无绳图里的误报</h3><p>**困难负样本（hard negative）**是那些真实属于背景、模型却容易当成绳线的情况。例如无绳画面中的一条舞台灯带。</p>
+<p>项目的额外 hard-negative 项仅作用于 <strong>整张 mask 为空的图像</strong>：从背景像素中选出交叉熵最大的约 <code>0.1%</code>，至少取 64 个像素，再对这些损失求平均。</p>
+<p>它相当于让模型回看无绳图像中“最像绳、也最容易答错”的位置。当前训练给这一项的权重为 <code>0.2</code>。</p>
+<p>这个范围很具体：它不是在所有正样本图像的背景里都做相同的额外挖掘。</p>
+<h3 id="5-4-负样本-×4：先让它有机会进入课堂"><a href="#5-4-负样本-×4：先让它有机会进入课堂" class="headerlink" title="5.4 负样本 ×4：先让它有机会进入课堂"></a>5.4 负样本 ×4：先让它有机会进入课堂</h3><p>有损失项还不够，负样本也需要经常被抽到。项目给空 mask 图像设置 <strong>4 倍相对采样权重</strong>，使用带放回的加权抽样。</p>
+<p>这不等于把每一张负图固定复制四遍。一个 epoch 仍抽取与训练集大小相同数量的样本，只是负图更容易出现，某些图可能重复出现，也可能没有被抽到。</p>
+<p>按 <code>774</code> 张正图、<code>55</code> 张负图估算，每次抽中负图的概率约为：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">(55 × 4) / (774 + 55 × 4) ≈ 22.1%</span><br></pre></td></tr></table></figure>
+
+<p>因此，这两种做法分别解决不同问题：采样权重提高无绳图的出现频率；hard-negative 损失强调这些图里最容易误报的像素。</p>
+<h2 id="6-训练方案：当前权重具体怎么得到？"><a href="#6-训练方案：当前权重具体怎么得到？" class="headerlink" title="6. 训练方案：当前权重具体怎么得到？"></a>6. 训练方案：当前权重具体怎么得到？</h2><h3 id="6-1-第一阶段：从-ImageNet-骨干训练绳线分割"><a href="#6-1-第一阶段：从-ImageNet-骨干训练绳线分割" class="headerlink" title="6.1 第一阶段：从 ImageNet 骨干训练绳线分割"></a>6.1 第一阶段：从 ImageNet 骨干训练绳线分割</h3><p>当前权重的直接父模型来自 <code>semantic_retrain_manifest2689_e12_s20260830</code>。该运行使用 ImageNet 骨干初始化，训练新的分割解码器，并逐步适配编码器。</p>
+<p>这里的 **epoch（轮）**表示按训练日程完成一轮采样和参数更新。由于采用带放回加权抽样，不能把一轮严格理解为“每张图恰好看一次”。</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>第一阶段记录</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>总轮数</td>
+<td>12</td>
+<td>建立基础绳线分割能力</td>
+</tr>
+<tr>
+<td>batch size</td>
+<td>2</td>
+<td>每次参数更新使用两张图</td>
+</tr>
+<tr>
+<td>输入画布</td>
+<td>960 × 544</td>
+<td>保留细绳所需的空间细节</td>
+</tr>
+<tr>
+<td>解码器初始学习率</td>
+<td>0.001</td>
+<td>新模块从较大的更新幅度开始学习</td>
+</tr>
+<tr>
+<td>编码器冻结</td>
+<td>前 3 轮</td>
+<td>先让新解码器适应已有特征</td>
+</tr>
+<tr>
+<td>解冻后编码器学习率倍率</td>
+<td>0.05</td>
+<td>编码器初始学习率为 0.00005</td>
+</tr>
+<tr>
+<td>负样本相对采样权重</td>
+<td>4</td>
+<td>增加无绳样本被抽中的机会</td>
+</tr>
+<tr>
+<td>hard-negative 权重</td>
+<td>0.2</td>
+<td>约束无绳图上的困难误报</td>
+</tr>
+<tr>
+<td>随机种子</td>
+<td>20260830</td>
+<td>记录随机过程的起点</td>
+</tr>
+<tr>
+<td>验证选择</td>
+<td>第 12 轮，阈值 0.9453</td>
+<td>在 val 上确定父模型权重与阈值</td>
+</tr>
+</tbody></table>
+<p><strong>冻结</strong>指暂时不更新某部分参数。新解码器刚开始输出不稳定，先固定骨干，让新模块学会使用已有特征，是一种分阶段训练方式。解冻后仍给骨干较小的学习率，以较小幅度调整通用特征。</p>
+<p><strong>学习率</strong>决定每一步参数调整的尺度。过大可能破坏已有能力，过小则可能学习很慢；这里的大小是本数据和训练日程中的选择，并不是其他分割任务可以直接照搬的常数。</p>
+<p>两阶段训练均使用 <strong>AdamW</strong> 优化器，权重衰减为 <code>1e-4</code>。可以把优化器理解为根据梯度决定如何更新参数的方法；权重衰减则给参数大小施加一定约束。</p>
+<p>代码还使用余弦学习率调度、CUDA 混合精度及梯度裁剪。<strong>混合精度</strong>在部分计算中使用较低精度，以减少显存占用和计算开销；<strong>梯度裁剪</strong>则限制一次更新前梯度的整体大小，当前上限为 <code>5.0</code>。表中的学习率是初始值，训练过程中会随调度变化。</p>
+<h3 id="6-2-第二阶段：低学习率微调，并匹配部署尺度验证"><a href="#6-2-第二阶段：低学习率微调，并匹配部署尺度验证" class="headerlink" title="6.2 第二阶段：低学习率微调，并匹配部署尺度验证"></a>6.2 第二阶段：低学习率微调，并匹配部署尺度验证</h3><p>**微调（fine-tuning）**表示从已经学到任务能力的权重继续训练，让它在较小更新幅度下适应当前目标。</p>
+<p>当前生产权重从上述父模型继续训练 4 轮，使用同一个冻结数据版本：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>当前生产微调记录</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初始化</td>
+<td>第一阶段的 <code>best.pt</code></td>
+</tr>
+<tr>
+<td>总轮数 &#x2F; batch</td>
+<td>4 &#x2F; 2</td>
+</tr>
+<tr>
+<td>训练画布</td>
+<td>960 × 544</td>
+</tr>
+<tr>
+<td>验证与部署画布</td>
+<td>1088 × 608</td>
+</tr>
+<tr>
+<td>解码器初始学习率</td>
+<td><code>1e-5</code></td>
+</tr>
+<tr>
+<td>编码器学习率倍率</td>
+<td><code>0.20</code>，即初始 <code>2e-6</code></td>
+</tr>
+<tr>
+<td>冻结编码器</td>
+<td>0 轮</td>
+</tr>
+<tr>
+<td>负采样 &#x2F; hard-negative</td>
+<td>4 &#x2F; 0.2</td>
+</tr>
+<tr>
+<td>额外运动模糊增强概率</td>
+<td>0</td>
+</tr>
+<tr>
+<td>验证频率</td>
+<td>每 2 轮及最后一轮</td>
+</tr>
+<tr>
+<td>随机种子</td>
+<td>20261114</td>
+</tr>
+<tr>
+<td>最终选择</td>
+<td>第 4 轮，阈值 0.92</td>
+</tr>
+</tbody></table>
+<p>这一阶段的训练分辨率仍是 960 × 544，变化重点包括低学习率继续训练、在实际部署尺寸上做验证和选阈值。不能仅凭运行名中的 <code>resolution</code> 就说它提高了训练分辨率。</p>
+<h3 id="6-3-数据增强：做了哪些图像变化？"><a href="#6-3-数据增强：做了哪些图像变化？" class="headerlink" title="6.3 数据增强：做了哪些图像变化？"></a>6.3 数据增强：做了哪些图像变化？</h3><p><strong>数据增强</strong>是在训练时对样本做合理变换，让同一张图提供更多变化。关键是图像与答案必须保持对应。</p>
+<p>当前读取代码使用：</p>
+<ul>
+<li>50% 概率左右翻转，图像与 mask 同时翻转。</li>
+<li>亮度增益在 <code>0.88～1.12</code> 之间变化，亮度偏移在 <code>-10～10</code> 之间变化。</li>
+</ul>
+<p>代码也支持方向运动模糊，但两个运行的 <code>motion_blur_probability</code> 均为 <code>0</code>。真实数据本身可以含有运动模糊，训练记录不能因此写成额外启用了模糊增强。</p>
+<p>当前 <code>min_mask_width_px=1</code>，读取阶段没有再做额外 mask 膨胀。它与前面从中心线构建区域时的扩宽，发生在不同阶段。</p>
+<h3 id="6-4-阈值为什么是-0-92？"><a href="#6-4-阈值为什么是-0-92？" class="headerlink" title="6.4 阈值为什么是 0.92？"></a>6.4 阈值为什么是 0.92？</h3><p>概率图需要转换为实际线段。<strong>阈值</strong>决定保留哪些像素：降低阈值通常能找回更多弱绳线，也可能引入更多背景误报；提高阈值更保守，也可能漏掉模糊段。</p>
+<p>所以 <code>0.5</code> 没有天然的最优地位。项目在验证集上扫描多个阈值，第二阶段扫描的是：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">0.40, 0.55, 0.70, 0.80, 0.87,</span><br><span class="line">0.92, 0.9453, 0.97, 0.985, 0.995</span><br></pre></td></tr></table></figure>
+
+<p>选择时以 Centerline F1@8 为主，并设置 <code>0.005</code> 的接近容差。在主指标接近时，再比较 Presence F1、负图误报像素、容差像素 F1 和 Dice。因此，最终阈值体现了多个指标的取舍。</p>
+<p><strong>阈值只在 val 上选择，test 留作最终评价。</strong> 如果反复看 test 再调阈值，test 就失去了独立评价的作用。</p>
+<p>完整追踪运行时，实际阈值取 checkpoint 阈值与运行配置下限的较大值。当前 checkpoint 是 <code>0.92</code>，运行配置下限为 <code>0.40</code>，所以实际使用 <code>0.92</code>。</p>
+<h2 id="7-推理：概率图怎样变成多条绳线？"><a href="#7-推理：概率图怎样变成多条绳线？" class="headerlink" title="7. 推理：概率图怎样变成多条绳线？"></a>7. 推理：概率图怎样变成多条绳线？</h2><h3 id="7-1-先看真实单帧输出"><a href="#7-1-先看真实单帧输出" class="headerlink" title="7.1 先看真实单帧输出"></a>7.1 先看真实单帧输出</h3><p>下面两帧来自现有 test 数据，使用当前生产权重在 1088 × 608 画布上重新推理。为了看清细绳，展示时裁切了局部；网络实际接收整帧图像。</p>
+<p><img src="/images/yoyo-string-tracking/07-real-inference.png" alt="真实测试帧的原图、审核标注 mask、前景分数和阈值预测"></p>
+<p><em>图 4：第二列来自数据集已有的审核标注，由中心折线扩宽得到，不是本次模型预测。第三列是网络前景分数，第四列是 0.92 阈值后的原始二值结果，尚未加入连通域过滤、颜色补线或光流。下排为 Dexter Listavich 的 2025 世锦赛 1A 决赛视频，<code>frame_index=1468</code>，时间约 48.98 秒，属于静态 test；该标注记录含 Agent 审核与后续工作台修订。上排手部附近、下排短绳段仍可见漏线；这张图用于说明输出含义，不代表全数据集的平均效果。</em></p>
+<h3 id="7-2-连通域与骨架：从一片像素变成有走向的线"><a href="#7-2-连通域与骨架：从一片像素变成有走向的线" class="headerlink" title="7.2 连通域与骨架：从一片像素变成有走向的线"></a>7.2 连通域与骨架：从一片像素变成有走向的线</h3><p>几何处理首先做阈值化，并进行一次 <code>3 × 3</code> 的 <strong>形态学闭运算</strong>。它可以理解为先略微扩张，再收回边界，用于连接很小的空隙。它也可能连接距离很近的区域，因此只能作为局部整理步骤。</p>
+<p>随后寻找 <strong>连通域</strong>：把相邻接触的前景像素归为同一组，过滤面积太小的碎片。</p>
+<p>再进行 <strong>骨架化（skeletonization）</strong>：把较宽的前景区域压成近似沿中间走向的一像素细线。就像把一条有宽度的道路换成地图上的道路中心线，保留走向，弱化宽度的影响。</p>
+<p>代码从骨架中提取多条路径，再还原为原图坐标下的折线。绳线可能被遮挡成多个区域，也可能在同一区域中形成分支，因此不会强行只保留一条直线。当前每帧最多保留 <code>32</code> 个组件&#x2F;折线输出位置。</p>
+<p>如果有球框，候选排序会使用到球的距离，帮助确定靠近悠悠球的主要绳段；没有球框时，语义识别接口也可以独立输出几何。</p>
+<h3 id="7-3-为什么还要使用颜色与亮脊候选？"><a href="#7-3-为什么还要使用颜色与亮脊候选？" class="headerlink" title="7.3 为什么还要使用颜色与亮脊候选？"></a>7.3 为什么还要使用颜色与亮脊候选？</h3><p>真实绳线的分数未必每一段都超过 0.92。例如某段运动模糊，语义判断偏弱，但它的颜色和细长结构仍提供了信息。</p>
+<p>项目会搜索高饱和度细线和局部亮线。<strong>Hough 直线检测</strong>的直觉是让图像中的候选点为“经过它的直线”投票，寻找获得较多支持的直线；直线搜索没有结果时，还会尝试从细长区域骨架中提取弯曲路径。</p>
+<p>**亮脊（bright ridge）**指局部比周围更亮、呈细长条状的结构。它能补充低饱和度绳线的线索，但舞台背景也可能出现类似结构。</p>
+<p>因此，补线候选需要语义分数图独立支持。当前默认要求候选的平均语义支持达到 <code>0.70</code>，且至少 50% 的采样点达到 <code>0.10</code>；搜索范围也会利用低阈值语义邻域进行预筛选。</p>
+<p>这相当于用颜色或亮度提出“这里可能还有一段绳”，再由网络分数复核。它仍不能保证消除所有背景干扰，所以输出会保留补线方法、置信信息及需要审核的标记。</p>
+<h2 id="8-视频追踪：短暂漏线时，光流怎样接力？"><a href="#8-视频追踪：短暂漏线时，光流怎样接力？" class="headerlink" title="8. 视频追踪：短暂漏线时，光流怎样接力？"></a>8. 视频追踪：短暂漏线时，光流怎样接力？</h2><h3 id="8-1-光流在估计什么？"><a href="#8-1-光流在估计什么？" class="headerlink" title="8.1 光流在估计什么？"></a>8.1 光流在估计什么？</h3><p>**光流（optical flow）**估计图像上的点从一帧到下一帧怎样移动。例如上一帧绳上某个局部纹理位于 <code>(x, y)</code>，下一帧最可能出现在 <code>(x + dx, y + dy)</code>。</p>
+<p>项目使用 <strong>Lucas–Kanade，简称 LK</strong>。它在局部窗口中比较相邻帧，利用短时间内外观大致不变、邻近点运动较一致等假设估计位移。金字塔版本先在较粗尺度估计运动，再到细尺度修正，从而处理更明显的位移。<a target="_blank" rel="noopener" href="https://docs.opencv.org/4.x/d4/dee/tutorial_optical_flow.html">OpenCV 官方光流教程</a></p>
+<p>细绳沿自身方向的纹理可能很少，遮挡和模糊也会破坏这些假设，所以光流需要检查是否追偏。</p>
+<h3 id="8-2-前后向一致性：出去以后，能不能回到原点？"><a href="#8-2-前后向一致性：出去以后，能不能回到原点？" class="headerlink" title="8.2 前后向一致性：出去以后，能不能回到原点？"></a>8.2 前后向一致性：出去以后，能不能回到原点？</h3><p><strong>前后向一致性检查</strong>分两步：</p>
+<ol>
+<li>从上一帧出发，向当前帧追踪，得到新位置。</li>
+<li>从新位置反向追踪回上一帧，看返回位置离出发点多远。</li>
+</ol>
+<p>如果出去和回来对应的是同一块局部纹理，返回位置通常应该接近出发点。这个距离就是前后向误差。</p>
+<p><img src="/images/yoyo-string-tracking/04-optical-flow.png" alt="LK 光流前向与反向检查的示意图"></p>
+<p><em>图 5：示意图。当前配置对有效返回点的平均前后向误差设置 4 px 上限；实际实现还会检查光流状态和误差等条件。</em></p>
+<h3 id="8-3-当前实现什么时候计算光流？"><a href="#8-3-当前实现什么时候计算光流？" class="headerlink" title="8.3 当前实现什么时候计算光流？"></a>8.3 当前实现什么时候计算光流？</h3><p>默认语义推理目标频率为 <code>0</code>，在配置中表示逐帧调度；完整追踪器也会考虑是否有当前或近期球&#x2F;绳上下文。</p>
+<p>光流则按需要尝试：当前帧完全没有绳线观测，或者当前观测的折线条数少于上一帧轨迹时，才检查能否从上一帧传播缺失的几何。</p>
+<p>例如上一帧有三段可见绳，本帧语义结果只有两段，传播成功后可以补回次级绳段，同时保留本帧的新观测。纯光流延续受 <code>12</code> 帧上限约束，避免把已经消失的绳一直拖下去。</p>
+<p>注意，这个触发条件使用了线段数量。即使本帧与上一帧线段数一样，位置也仍可能出错，因此它并不保证检查出每一种几何错误。</p>
+<p>当前绳线网络仍按独立图像训练，没有从连续视频序列中直接学习时间关系。时序连续性主要由上述追踪逻辑提供。</p>
+<p>完整追踪中还需要把初次无锚点的背景提议与已有轨迹的短暂延续区分开。球框在这里提供重要上下文；人体姿态和手部点用于可选审核，默认 RTMPose 关闭，运行绳线主链路不要求先做人手检测。</p>
+<h2 id="9-评估：怎样判断它真的找对了绳？"><a href="#9-评估：怎样判断它真的找对了绳？" class="headerlink" title="9. 评估：怎样判断它真的找对了绳？"></a>9. 评估：怎样判断它真的找对了绳？</h2><h3 id="9-1-Pixel-Dice-能回答什么？"><a href="#9-1-Pixel-Dice-能回答什么？" class="headerlink" title="9.1 Pixel Dice 能回答什么？"></a>9.1 Pixel Dice 能回答什么？</h3><p>前面训练用到了 Soft Dice；评估中的 <strong>Pixel Dice</strong> 则通常在二值预测区域与标注区域之间计算重合程度。</p>
+<p>它可以反映像素区域是否重合，但细线稍微偏移、标注画笔宽度变化，重合面积就会明显改变。因此，本项目把 Pixel Dice 作为辅助指标，主指标关注中心线几何。</p>
+<h3 id="9-2-Centerline-F1-8：在线的走向上计算精确率和召回率"><a href="#9-2-Centerline-F1-8：在线的走向上计算精确率和召回率" class="headerlink" title="9.2 Centerline F1@8：在线的走向上计算精确率和召回率"></a>9.2 Centerline F1@8：在线的走向上计算精确率和召回率</h3><p>**Precision（精确率）**回答：“模型画出来的线，有多少贴近真实绳线？”画出多余背景线会降低它。</p>
+<p>**Recall（召回率）**回答：“真实绳线，有多少被模型覆盖到了？”漏掉绳段会降低它。</p>
+<p><strong>F1</strong>是两者的调和平均，需要同时兼顾两边：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">F1 = 2 × Precision × Recall / (Precision + Recall)</span><br></pre></td></tr></table></figure>
+
+<p>本项目把标注与预测转成中心线，在原图坐标中按约 <code>2 px</code> 间隔采样，检查点到对方线的距离。<strong>F1@8</strong>允许 <code>8 个原图像素</code>的距离容差；<code>@2</code>、<code>@4</code> 更严格。</p>
+<p><img src="/images/yoyo-string-tracking/05-centerline-metric.png" alt="中心线容差、误检分支和漏检末端对指标的影响"></p>
+<p><em>图 6：绿色容差带仅为概念示意。偏离容差带的多余分支影响精确率，未覆盖的标注末端影响召回率。</em></p>
+<p><strong>pooled</strong>表示先把所有待评估帧的命中数和采样点数加起来，再计算 P&#x2F;R&#x2F;F1。它不是把每帧 F1 简单求平均；线更长、采样点更多的帧也会对结果有更大影响。</p>
+<h3 id="9-3-Presence-与几何距离：补上主指标看不到的部分"><a href="#9-3-Presence-与几何距离：补上主指标看不到的部分" class="headerlink" title="9.3 Presence 与几何距离：补上主指标看不到的部分"></a>9.3 Presence 与几何距离：补上主指标看不到的部分</h3><p><strong>Presence F1</strong>只评价一张图或一帧“有没有输出绳线”。即使只找对了很短的一段，也可能被判为有绳。因此它需要与中心线指标一起看。</p>
+<p><strong>Chamfer 距离</strong>概括预测线与标注线之间的双向平均最近距离，越小越好；<strong>HD95</strong>反映较差位置的距离尾部，也越小越好。这些几何距离在报告中按同时有目标和预测的帧求均值，缺失帧还需要由召回、漏检和恢复统计来约束。</p>
+<p><strong>最长缺失段</strong>记录连续漏掉绳线的最长帧数；<strong>恢复延迟</strong>描述漏线后重新接上的等待。这对视频观感和后续动作分析都很直接：相似的平均分，可能对应完全不同的连续性。</p>
+<h2 id="10-实际结果：改善幅度多大，边界在哪里？"><a href="#10-实际结果：改善幅度多大，边界在哪里？" class="headerlink" title="10. 实际结果：改善幅度多大，边界在哪里？"></a>10. 实际结果：改善幅度多大，边界在哪里？</h2><h3 id="10-1-静态-test"><a href="#10-1-静态-test" class="headerlink" title="10.1 静态 test"></a>10.1 静态 test</h3><p>来源隔离的 179 张静态 test，使用相同 1088 × 608 输入及评估协议，结果如下：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th align="right">上一权重</th>
+<th align="right">当前权重</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Centerline Precision@8</td>
+<td align="right">0.894728</td>
+<td align="right">0.904688</td>
+</tr>
+<tr>
+<td>Centerline Recall@8</td>
+<td align="right">0.857238</td>
+<td align="right">0.860282</td>
+</tr>
+<tr>
+<td>Centerline F1@8</td>
+<td align="right">0.875582</td>
+<td align="right">0.881926</td>
+</tr>
+<tr>
+<td>Presence F1</td>
+<td align="right">0.982353</td>
+<td align="right">0.982353</td>
+</tr>
+<tr>
+<td>Pixel Dice</td>
+<td align="right">0.689983</td>
+<td align="right">0.700606</td>
+</tr>
+</tbody></table>
+<p>中心线 F1@8 提升约 <strong>0.63 个百分点</strong>。这是在已有模型上的小幅改善，不能写成从零训练得到的性能跃升。</p>
+<h3 id="10-2-连续视频：区分全量与训练来源外子集"><a href="#10-2-连续视频：区分全量与训练来源外子集" class="headerlink" title="10.2 连续视频：区分全量与训练来源外子集"></a>10.2 连续视频：区分全量与训练来源外子集</h3><p>主连续集共 <strong>10 段、8 个来源、927 帧</strong>。评估复用了生产颜色&#x2F;亮脊补线与光流传播，两个权重都使用相同的 <strong>标注悠悠球框作锚点</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>连续集口径</th>
+<th align="right">上一权重 F1@8</th>
+<th align="right">当前权重 F1@8</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>主集全量 927 帧</td>
+<td align="right">0.836205</td>
+<td align="right">0.839198</td>
+</tr>
+<tr>
+<td>其中训练来源外 243 帧</td>
+<td align="right">0.887242</td>
+<td align="right">0.888740</td>
+</tr>
+<tr>
+<td>额外 20 个独立来源、240 帧</td>
+<td align="right">0.807184</td>
+<td align="right">0.811873</td>
+</tr>
+</tbody></table>
+<p>全量主集的 Chamfer 从 <code>12.3643</code> 降到 <code>10.9908 px</code>，HD95 从 <code>50.8095</code> 降到 <code>46.6678 px</code>；最长缺失和最大恢复均为 <code>4</code> 帧。</p>
+<p><img src="/images/yoyo-string-tracking/06-results.png" alt="静态测试、主连续集与额外来源的同协议配对结果"></p>
+<p><em>图 7：三种评估口径分别配对比较。纵轴均固定为 0～1，避免截断纵轴夸大小幅变化。</em></p>
+<p>这些数字有几处必须一并说明：</p>
+<ul>
+<li><strong>927 帧不是全部来自训练来源之外</strong>。独立泛化需要看 243 帧子集及额外来源复核，不能把全量主集称为完全独立测试。</li>
+<li><strong>标注球框消除了检测器误差的一部分影响</strong>。这些连续集数字用于比较绳线模块，不等同于从视频输入开始、所有模块自由运行的端到端成绩。</li>
+<li><strong>243 帧只有 3 个来源</strong>，其中一个也出现在静态 test；它提供训练来源外复核，但不是与其他评估集完全独立的新证据。</li>
+<li><strong>额外 240 帧由 48 段五帧片段组成</strong>。它能补充几何场景覆盖，但片段很短，不足以充分验证长遮挡和长期漂移。</li>
+</ul>
+<p>报告还按来源做了 <strong>bootstrap 重采样</strong>：反复抽取来源组、重新计算新旧模型差值，估计提升的不确定范围。按来源抽取，是为了保留同一视频内各帧的相关性。</p>
+<p>额外 240 帧的 F1@8 增量 95% 区间为 <code>[0.00223, 0.00729]</code>；243 帧子集的增量区间为 <code>[-0.00068, 0.00588]</code>，跨过 0。后者意味着这份小子集对“确实有提升”的支持仍有限。</p>
+<h3 id="10-3-局部回退与误检也要报告"><a href="#10-3-局部回退与误检也要报告" class="headerlink" title="10.3 局部回退与误检也要报告"></a>10.3 局部回退与误检也要报告</h3><p>当前模型在主集的总漏检仍为 13 帧，误检从 2 帧增至 3 帧，Presence F1 从 <code>0.991790</code> 降到 <code>0.991247</code>。某个华南赛来源的几何 F1@8 下降约 <code>0.00948</code>，存在贴球短绳遗漏和短线误报。</p>
+<p>静态 test 的 12 张负图中，新旧模型都在 6 张上出现过误检；当前权重的平均误检前景像素更少。由此能看到，“误报区域缩小”与“完全不误报”仍有距离。</p>
+<p>主集上表 F1 的历史定义主要汇总已审核有绳帧；计入不可见帧误检几何的全已知帧口径，当前 F1@8 为 <code>0.839134</code>。这也解释了为什么需要同时报告 Presence 和负图表现。</p>
+<h3 id="10-4-FPS-要写清楚测了哪一段流程"><a href="#10-4-FPS-要写清楚测了哪一段流程" class="headerlink" title="10.4 FPS 要写清楚测了哪一段流程"></a>10.4 FPS 要写清楚测了哪一段流程</h3><p><strong>FPS</strong>表示每秒处理的帧数。只计神经网络前向、计入几何后处理、再计入视频解码与输出，测到的是不同范围。</p>
+<p>在同一 100 帧完整追踪片段的 AB&#x2F;BA 配对复测中，上一权重和当前权重分别约为 <strong>6.37 与 6.34 FPS</strong>。这是包含其他模块和视频处理的该次完整追踪测量，不能当成绳线网络单独前向的速度。</p>
+<p><strong>AB&#x2F;BA</strong>指先测旧再测新，再换顺序测一次，尽量减轻顺序和机器负载变化带来的影响。报告中的两轮结果仍有明显波动，所以这项测速只能说明该片段中的开销相近，不能推断所有视频的固定吞吐。</p>
+<p>另一次针对 LK 调度的实验，在 RTX 4070 Laptop 上把光流尝试记录从 857 帧减少到 349 帧，保持 927 帧输出几何一致；对应另一组有同机训练负载的完整追踪测速从 2.67 提到 3.17 FPS。它与上述权重比较属于不同测量条件，应各自成对解读。</p>
+<h2 id="11-怎样在项目里复现这条链路？"><a href="#11-怎样在项目里复现这条链路？" class="headerlink" title="11. 怎样在项目里复现这条链路？"></a>11. 怎样在项目里复现这条链路？</h2><p>以下命令均在 <code>F:\YoYo_model</code> 项目根目录运行，使用项目自己的 <code>.venv</code>。训练输出使用新的运行名，以免覆盖已有实验。</p>
+<h3 id="11-1-数据准备与版本记录"><a href="#11-1-数据准备与版本记录" class="headerlink" title="11.1 数据准备与版本记录"></a>11.1 数据准备与版本记录</h3><p>数据物化入口为：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">.\.venv\Scripts\python.exe <span class="literal">-m</span> cli.dataset.prepare_training <span class="literal">--help</span></span><br></pre></td></tr></table></figure>
+
+<p>它从人工标注构建统一数据集，再生成 <code>string_segmentation</code> 视图。准备新实验时需要保存对应 manifest；复现本文结果时，直接使用原冻结版本。不要为了运行命令而重建既有 manifest，否则数据身份与原 checkpoint 记录可能发生变化。</p>
+<h3 id="11-2-从预训练骨干开始训练"><a href="#11-2-从预训练骨干开始训练" class="headerlink" title="11.2 从预训练骨干开始训练"></a>11.2 从预训练骨干开始训练</h3><p>下面显式列出第一阶段的主要配置；其余设置可在 <code>train_semantic.py</code> 和运行 manifest 中核对：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">.\.venv\Scripts\python.exe <span class="literal">-m</span> cli.training.train_string `</span><br><span class="line">  <span class="literal">--dataset-dir</span> datasets/<span class="number">1</span>Ayoyo_dataset/string_segmentation `</span><br><span class="line">  <span class="literal">--project</span> runs/experiments <span class="literal">--name</span> blog_string_base_repro `</span><br><span class="line">  <span class="literal">--architecture</span> mobilenet_v3_fpn <span class="literal">--pretrained-backbone</span> `</span><br><span class="line">  <span class="literal">--base-channels</span> <span class="number">16</span> <span class="literal">--input-width</span> <span class="number">960</span> <span class="literal">--input-height</span> <span class="number">544</span> `</span><br><span class="line">  <span class="literal">--epochs</span> <span class="number">12</span> <span class="literal">--batch</span> <span class="number">2</span> <span class="literal">--workers</span> <span class="number">0</span> <span class="literal">--lr</span> <span class="number">0.001</span> `</span><br><span class="line">  <span class="literal">--freeze-backbone-epochs</span> <span class="number">3</span> <span class="literal">--backbone-lr-multiplier</span> <span class="number">0.05</span> `</span><br><span class="line">  <span class="literal">--hard-negative-weight</span> <span class="number">0.2</span> <span class="literal">--negative-sample-weight</span> <span class="number">4</span> `</span><br><span class="line">  <span class="literal">--hard-negative-warmup-epochs</span> <span class="number">0</span> <span class="literal">--motion-blur-probability</span> <span class="number">0</span> `</span><br><span class="line">  <span class="literal">--min-mask-width-px</span> <span class="number">1</span> <span class="literal">--early-stopping-patience</span> <span class="number">0</span> `</span><br><span class="line">  <span class="literal">--seed</span> <span class="number">20260830</span> <span class="literal">--device</span> cuda</span><br></pre></td></tr></table></figure>
+
+<p>这条命令适合按已记录的主要超参数重新训练基础模型。父运行早于当前代码，完整历史验证尺度并未单独保存在其参数字段中；当前命令默认采用当前部署尺度验证。因此，不应承诺只靠这条命令逐位还原历史 checkpoint。微调的严格起点应使用下面已保存并可核验哈希的父权重。</p>
+<h3 id="11-3-当前生产方案的-4-轮微调"><a href="#11-3-当前生产方案的-4-轮微调" class="headerlink" title="11.3 当前生产方案的 4 轮微调"></a>11.3 当前生产方案的 4 轮微调</h3><figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">.\.venv\Scripts\python.exe <span class="literal">-m</span> cli.training.train_string `</span><br><span class="line">  <span class="literal">--dataset-dir</span> datasets/<span class="number">1</span>Ayoyo_dataset/string_segmentation `</span><br><span class="line">  <span class="literal">--initial-weights</span> runs/experiments/semantic_retrain_manifest2689_e12_s20260830/weights/best.pt `</span><br><span class="line">  <span class="literal">--project</span> runs/experiments <span class="literal">--name</span> blog_string_finetune_repro `</span><br><span class="line">  <span class="literal">--architecture</span> mobilenet_v3_fpn `</span><br><span class="line">  <span class="literal">--base-channels</span> <span class="number">16</span> <span class="literal">--input-width</span> <span class="number">960</span> <span class="literal">--input-height</span> <span class="number">544</span> `</span><br><span class="line">  <span class="literal">--epochs</span> <span class="number">4</span> <span class="literal">--batch</span> <span class="number">2</span> <span class="literal">--workers</span> <span class="number">0</span> <span class="literal">--lr</span> <span class="number">0.00001</span> `</span><br><span class="line">  <span class="literal">--freeze-backbone-epochs</span> <span class="number">0</span> <span class="literal">--backbone-lr-multiplier</span> <span class="number">0.20</span> `</span><br><span class="line">  <span class="literal">--hard-negative-weight</span> <span class="number">0.2</span> <span class="literal">--negative-sample-weight</span> <span class="number">4</span> `</span><br><span class="line">  <span class="literal">--hard-negative-warmup-epochs</span> <span class="number">0</span> <span class="literal">--motion-blur-probability</span> <span class="number">0</span> `</span><br><span class="line">  <span class="literal">--min-mask-width-px</span> <span class="number">1</span> <span class="literal">--early-stopping-patience</span> <span class="number">0</span> `</span><br><span class="line">  <span class="literal">--seed</span> <span class="number">20261114</span> <span class="literal">--device</span> cuda <span class="literal">--validation-inference-scale</span> <span class="number">1.125</span> `</span><br><span class="line">  <span class="literal">--validation-every</span> <span class="number">2</span> `</span><br><span class="line">  <span class="literal">--threshold-values</span> <span class="number">0.40</span>,<span class="number">0.55</span>,<span class="number">0.70</span>,<span class="number">0.80</span>,<span class="number">0.87</span>,<span class="number">0.92</span>,<span class="number">0.9453</span>,<span class="number">0.97</span>,<span class="number">0.985</span>,<span class="number">0.995</span></span><br></pre></td></tr></table></figure>
+
+<p>除了父权重文件，还需要保留其相邻的 <code>run_manifest.json</code>，供训练来源血缘检查使用。最终实验目录会记录权重、训练历史、数据哈希、初始化来源、参数和验证选择。</p>
+<h3 id="11-4-静态评估与视频运行"><a href="#11-4-静态评估与视频运行" class="headerlink" title="11.4 静态评估与视频运行"></a>11.4 静态评估与视频运行</h3><p>用语义分割专用评估器检查新运行的 test。它会将当前数据清单与 checkpoint 中记录的数据哈希核对，并在结果中记录权重 SHA-256；这里显式固定推理尺度和组件上限：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">.\.venv\Scripts\python.exe <span class="literal">-m</span> string_segmentation.evaluate_semantic `</span><br><span class="line">  <span class="literal">--weights</span> runs/experiments/blog_string_finetune_repro/weights/best.pt `</span><br><span class="line">  <span class="literal">--dataset-dir</span> datasets/<span class="number">1</span>Ayoyo_dataset/string_segmentation `</span><br><span class="line">  <span class="literal">--split</span> test <span class="literal">--device</span> cuda <span class="literal">--inference-scale</span> <span class="number">1.125</span> <span class="literal">--max-components</span> <span class="number">32</span></span><br></pre></td></tr></table></figure>
+
+<p>在视频中独立运行绳线识别：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">.\.venv\Scripts\python.exe <span class="literal">-m</span> cli.tracking.track_string `</span><br><span class="line">  path\to\input.mp4 <span class="literal">--device</span> cuda</span><br></pre></td></tr></table></figure>
+
+<p>这条独立入口逐帧输出 JSONL，使用 checkpoint 基础画布尺寸，便于只接入语义识别。<strong>JSONL</strong>是一行一个 JSON 对象，适合流式保存逐帧结果。它没有复现完整追踪中的全部放大推理、颜色补线和光流融合。</p>
+<p>要使用本文介绍的完整视频追踪默认流程，运行：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">.\.venv\Scripts\python.exe <span class="literal">-m</span> cli.tracking.track_video path\to\input.mp4</span><br></pre></td></tr></table></figure>
+
+<p>完整流程输出带可视化的视频、逐帧 JSONL 与审核信息，具体参数以 <code>config.yaml</code> 和对应运行记录为准。</p>
+<h2 id="12-从这项实践里能学到什么？"><a href="#12-从这项实践里能学到什么？" class="headerlink" title="12. 从这项实践里能学到什么？"></a>12. 从这项实践里能学到什么？</h2><p>对于细绳这样的目标，性能往往同时受数据、分辨率、损失、阈值和时序处理影响。分割网络学到了多强的视觉判断，只有放进一致的几何与视频评估协议里才容易看清。</p>
+<p>当前方案的下一步，最值得补充的是更多来源隔离的无绳片段、连续遮挡转场和短绳标注。它们能帮助回答现有短片段验证还不充分的问题：绳线真的消失后会不会继续误追，长时间遮挡后能否恢复，以及新场地的细长背景会带来多少误报。</p>
+<h2 id="代码、数据与配图出处"><a href="#代码、数据与配图出处" class="headerlink" title="代码、数据与配图出处"></a>代码、数据与配图出处</h2><p>本文实现依据如下。链接固定到本次阅读的仓库版本，避免后续代码变化影响对照：</p>
+<ul>
+<li><a target="_blank" rel="noopener" href="https://github.com/EvannZhongg/YoYo-Model/blob/7d8279b/string_segmentation/semantic_model.py">语义网络、数据读取与损失实现</a></li>
+<li><a target="_blank" rel="noopener" href="https://github.com/EvannZhongg/YoYo-Model/blob/7d8279b/string_segmentation/train_semantic.py">训练参数、优化器、初始化血缘与运行记录</a></li>
+<li><a target="_blank" rel="noopener" href="https://github.com/EvannZhongg/YoYo-Model/blob/7d8279b/training_v3/prepare_dataset.py">数据去重、来源划分和标注物化</a></li>
+<li><a target="_blank" rel="noopener" href="https://github.com/EvannZhongg/YoYo-Model/blob/7d8279b/string_segmentation/semantic_metrics.py">验证阈值与静态指标</a></li>
+<li><a target="_blank" rel="noopener" href="https://github.com/EvannZhongg/YoYo-Model/blob/7d8279b/video_tracking/tracker.py">完整追踪调度与颜色补线</a>、<a target="_blank" rel="noopener" href="https://github.com/EvannZhongg/YoYo-Model/blob/7d8279b/video_tracking/string_tracker.py">光流与多段几何融合</a></li>
+<li><a target="_blank" rel="noopener" href="https://github.com/EvannZhongg/YoYo-Model/blob/7d8279b/reports/training.md">当前训练与评估报告</a></li>
+</ul>
+<p>数据身份与权重校验值：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">训练 manifest SHA-256：</span><br><span class="line">2689b44e3ddf27d0c97fe24cc592287820d240757c43959ad956785a9176d514</span><br><span class="line"></span><br><span class="line">父模型 SHA-256：</span><br><span class="line">ff9d4c1dd5a50df5ae92ba341c3ef380b85ecfdc76c4c300f24adef300d406f6</span><br><span class="line"></span><br><span class="line">当前生产权重 SHA-256：</span><br><span class="line">124033343dc85e5f50d2e9ac06ba1b1882d847ee752db2ac1204ad8df3ea7c40</span><br></pre></td></tr></table></figure>
+
+<p>图 1、2、3、5、6 为依据实现绘制的原创解释图，图 7 根据报告数值绘制。图 4 的视频画面来自项目现有比赛视频测试帧，叠加的标注与预测为本次生成的科学可视化；比赛画面本身不属于原创插画。文中没有使用生成式图像模拟模型实验效果。</p>
+
+        </div>
+
+        
+            <section class="post-copyright">
+                
+                    <p class="copyright-item">
+                        <span>Author:</span>
+                        <span>Evan Zhong</span>
+                    </p>
+                
+                
+                    <p class="copyright-item">
+                        <span>Permalink:</span>
+                        <span><a href="https://evannzhongg.github.io/2026/12/18/YoYo-String-Tracking-From-Data-to-Training/">https://evannzhongg.github.io/2026/12/18/YoYo-String-Tracking-From-Data-to-Training/</a></span>
+                    </p>
+                
+                
+                    <p class="copyright-item">
+                        <span>License:</span>
+                        <span>Copyright (c) 2019 <a target="_blank" rel="noopener" href="http://creativecommons.org/licenses/by-nc/4.0/">CC-BY-NC-4.0</a> LICENSE</span>
+                    </p>
+                
+                
+
+            </section>
+        
+        <section class="post-tags">
+            <div>
+                <span>Tag(s):</span>
+                <span class="tag">
+                    
+                    
+                        <a href="/tags/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%A7%86%E8%A7%89/"># 计算机视觉</a>
+                    
+                        <a href="/tags/%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0/"># 深度学习</a>
+                    
+                        <a href="/tags/%E8%AF%AD%E4%B9%89%E5%88%86%E5%89%B2/"># 语义分割</a>
+                    
+                        <a href="/tags/MobileNetV3/"># MobileNetV3</a>
+                    
+                        <a href="/tags/%E5%85%89%E6%B5%81/"># 光流</a>
+                    
+                        <a href="/tags/%E6%82%A0%E6%82%A0%E7%90%83/"># 悠悠球</a>
+                    
+                        <a href="/tags/PyTorch/"># PyTorch</a>
+                    
+                        
+                </span>
+            </div>
+            <div>
+                <a href="javascript:window.history.back();">back</a>
+                <span>· </span>
+                <a href="/">home</a>
+            </div>
+        </section>
+        <section class="post-nav">
+            
+            
+            <a class="next" rel="next" href="/2026/09/19/Nosis-Agent-Runtime-Evolution/">Understanding Agent Runtime in One Week</a>
+            
+        </section>
+
+	<!-- Giscus 评论区挂载点 -->
+<div id="giscus-container" style="margin-top: 2.5rem;"></div>
+
+<!-- Giscus 动态加载脚本：初始加载 + 明暗主题切换 -->
+<script>
+  function createGiscus(theme) {
+    const giscusContainer = document.getElementById('giscus-container');
+    if (!giscusContainer) return;
+
+    // 清除旧的评论 iframe
+    giscusContainer.innerHTML = '';
+
+    const script = document.createElement('script');
+    script.src = 'https://giscus.app/client.js';
+    script.setAttribute('data-repo', 'EvannZhongg/EvannZhongg.github.io');
+    script.setAttribute('data-repo-id', 'R_kgDOOLqMyg');
+    script.setAttribute('data-category', 'Announcements');
+    script.setAttribute('data-category-id', 'DIC_kwDOOLqMys4CoYM2');
+    script.setAttribute('data-mapping', 'pathname');
+    script.setAttribute('data-strict', '0');
+    script.setAttribute('data-reactions-enabled', '0');
+    script.setAttribute('data-emit-metadata', '0');
+    script.setAttribute('data-input-position', 'top');
+    script.setAttribute('data-theme', theme);
+    script.setAttribute('data-lang', 'zh-CN');
+    script.setAttribute('crossorigin', 'anonymous');
+    script.async = true;
+
+    giscusContainer.appendChild(script);
+  }
+
+  function getCurrentTheme() {
+    return document.body.classList.contains('dark-theme') ? 'dark' : 'light';
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    // 页面首次加载，根据当前主题挂载评论
+    createGiscus(getCurrentTheme());
+
+    // 监听按钮点击切换主题 → 重载评论区
+    const buttons = [
+      document.querySelector('.toggleBtn'),
+      document.getElementById('mobile-toggle-theme')
+    ];
+    buttons.forEach(btn => {
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        setTimeout(() => {
+          createGiscus(getCurrentTheme());
+        }, 400); // 稍作延迟，确保 class 切换完毕
+      });
+    });
+
+    // 监听 body class 改变（保险方案）
+    const observer = new MutationObserver(() => {
+      createGiscus(getCurrentTheme());
+    });
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  });
+</script>
+
+
+    </article>
+</div>
+
+        </div>
+        <footer id="footer" class="footer">
+    <div class="copyright">
+        <span>© Evan Zhong | Powered by <a href="https://hexo.io" target="_blank">Hexo</a> & <a href="https://github.com/Siricee/hexo-theme-Chic" target="_blank">Chic</a></span>
+    </div>
+</footer>
+
+<script src="/js/code-copy.js"></script>
+
+<link rel="stylesheet" href="/css/mermaid-enhance.css">
+<script src="/js/mermaid-enhance.js"></script>
+
+    </div>
+
+    <!-- 引入搜索弹窗 -->
+    <div class="search-popup">
+  <div class="search-overlay" onclick="closeSearchPopup()"></div>
+  <div class="search-box">
+    <input type="text" id="search-input" placeholder="Search..." autofocus>
+    <div id="search-result" class="search-result-list"></div>
+  </div>
+</div>
+
+<!-- 加载本地 search.xml 数据 -->
+<script>
+function closeSearchPopup() {
+  document.querySelector('.search-popup').classList.remove('active');
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+  const input = document.getElementById('search-input');
+  const resultContainer = document.getElementById('search-result');
+  let searchData = [];
+
+  // 加载 search.xml 并解析数据
+  fetch('/search.xml')
+    .then(res => res.text())
+    .then(xmlText => {
+      const parser = new DOMParser();
+      const xml = parser.parseFromString(xmlText, 'text/xml');
+      const entries = xml.getElementsByTagName('entry');
+      for (let entry of entries) {
+        searchData.push({
+          title: entry.getElementsByTagName('title')[0]?.textContent || '',
+          content: entry.getElementsByTagName('content')[0]?.textContent || '',
+          url: entry.getElementsByTagName('url')[0]?.textContent || ''
+        });
+      }
+    });
+
+  // 搜索逻辑绑定
+  input.addEventListener('input', function () {
+    const keyword = this.value.trim().toLowerCase();
+    resultContainer.innerHTML = '';
+    if (!keyword) return;
+
+    const results = searchData.filter(data =>
+      data.title.toLowerCase().includes(keyword) ||
+      data.content.toLowerCase().includes(keyword)
+    );
+
+    if (results.length === 0) {
+      resultContainer.innerHTML = '<p>No results found.</p>';
+      return;
+    }
+
+    const html = results.map(item => {
+      return `<p><a href="${item.url}">${item.title}</a></p>`;
+    }).join('');
+    resultContainer.innerHTML = html;
+  });
+});
+</script>
+
+<style>
+.search-popup {
+  display: none;
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.6);
+}
+.search-popup.active {
+  display: block;
+}
+.search-overlay {
+  position: absolute;
+  inset: 0;
+}
+.search-box {
+  position: absolute;
+  top: 20%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  padding: 2em;
+  border-radius: 8px;
+  width: 80%;
+  max-width: 600px;
+}
+#search-input {
+  width: 100%;
+  padding: 0.8em;
+  font-size: 1.1em;
+  margin-bottom: 1em;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+.search-result-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+.search-result-list p {
+  margin: 0.5em 0;
+}
+</style>
+
+
+</body>
+
+</html>
